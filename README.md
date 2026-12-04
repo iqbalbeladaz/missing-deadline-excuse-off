@@ -28,7 +28,10 @@ eleven wasted hours, a file that never existed, then the reframe. It stays tight
   It writes the line above, byte for byte, to `$MAKEFUN_OUTPUT_DIR/entry.txt`,
   defaulting to `/output/entry.txt`. Deterministic: every run writes identical bytes.
   It asserts the gate before writing: 1–200 characters, at most 30 words, a single
-  sentence ending in a period, no trailing newline.
+  sentence ending in a period, no double spaces, no newlines, no trailing newline.
+  After writing it reads the file back and throws unless the bytes on disk are
+  identical to the entry, so a partial write or encoding slip fails loudly
+  instead of silently submitting the wrong text.
 
 ## Try it locally
 

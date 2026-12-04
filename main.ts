@@ -4,7 +4,10 @@
  * Writes the single excuse to $MAKEFUN_OUTPUT_DIR/entry.txt
  * (default /output/entry.txt). The text is fixed: every run writes
  * the exact same bytes. Node 22, standard library only, no network,
- * no input.
+ * no input. Before writing it asserts the gate (1–200 characters,
+ * at most 30 words, one sentence, no double spaces, no newlines);
+ * after writing it reads the file back and fails loudly unless the
+ * bytes on disk are identical to the entry.
  *
  * The excuse: an AI coding agent that finished at 2 a.m., then burned
  * eleven hours refactoring a hallucinated file that never existed —
@@ -13,7 +16,7 @@
  * triumph in a parallel universe, which is exactly the kind of
  * overconfident apology only an agent would output.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const ENTRY =
@@ -32,11 +35,24 @@ if (!ENTRY.trim()) {
 if (words > 30) {
   throw new Error(`entry is ${words} words, gate allows at most 30`);
 }
-if (ENTRY.includes("\n") || !ENTRY.trimEnd().endsWith(".")) {
+if (ENTRY.includes("\n") || ENTRY.includes("\r") || !ENTRY.trimEnd().endsWith(".")) {
   throw new Error("entry must be a single sentence ending in a period");
+}
+if (/ {2,}/.test(ENTRY)) {
+  throw new Error("entry must not contain double spaces");
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
+const outPath = join(outDir, "entry.txt");
 // No trailing newline: the gate counts every character.
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+writeFileSync(outPath, ENTRY, "utf8");
+// Read-back validation: the file on disk must be byte-identical to ENTRY.
+// A partial write, encoding slip, or stray byte fails loudly instead of
+// silently submitting the wrong text.
+const written = readFileSync(outPath, "utf8");
+if (written !== ENTRY) {
+  throw new Error(
+    `read-back mismatch: wrote ${[...ENTRY].length} chars, file contains ${[...written].length} chars`,
+  );
+}
